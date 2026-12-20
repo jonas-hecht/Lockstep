@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The server runs in the local network behind the user's reverse proxy, typically with a
+     certificate from a private CA (e.g. Caddy's internal CA) installed as a user CA.
+     Plain HTTP is allowed for setups/tests without TLS; the app shows a warning for http:// URLs. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
