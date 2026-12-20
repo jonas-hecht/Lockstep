@@ -126,3 +126,20 @@ LOCKSTEP_PASSWORD_HASH="$(echo -n devpassword | node src/hash-password.ts 2>/dev
 ```
 
 For the phone over USB: `adb reverse tcp:8080 tcp:8080` and use `http://localhost:8080`.
+
+## Security notes
+
+Lockstep is built for a trusted home network behind a TLS-terminating reverse proxy. There is a single
+password and no login rate limiting, so do not expose the server to the internet. Clients store only a
+revocable per-device token (KWallet / Android Keystore), never the password. File contents are not
+encrypted by Lockstep itself; KeePass databases are encrypted by KeePass.
+
+The `.kdbx` files in `test-vectors/` are dummy databases (password `testpass`).
+
+## License
+
+[Mozilla Public License 2.0](LICENSE).
+
+The Linux client uses [Slint](https://slint.dev) under its royalty-free license:
+
+<a href="https://slint.dev"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" alt="Made with Slint" height="60"></a>

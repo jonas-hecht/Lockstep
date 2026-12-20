@@ -63,7 +63,7 @@ fn main() {
     ui.set_page(1);
     ui.set_server_url("https://lockstep.home.lan".into());
     ui.set_device_name("laptop".into());
-    ui.set_folder("/home/jonas/Lockstep".into());
+    ui.set_folder("/home/alex/Lockstep".into());
     ui.set_logged_in(true);
     ui.set_settings_message("Connected.".into());
     save(&window, &format!("{out}/linux-settings.png"));
