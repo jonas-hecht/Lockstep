@@ -3,6 +3,7 @@ name = "lockstep"
 version = "0.1.0"
 edition = "2024"
 license = "MPL-2.0"
+rust-version = "1.96"
 
 [dependencies]
 anyhow = "1.0.105"

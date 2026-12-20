@@ -90,7 +90,7 @@ Lockstep brings in a newer version.
 If Caddy's root CA is not in the system trust store (`/usr/local/share/ca-certificates` +
 `update-ca-certificates`), add `ca_cert = "/path/to/root.crt"` to `~/.config/lockstep/config.toml`.
 
-Build needs only Rust (no `-dev` packages). Runtime: Plasma (or any StatusNotifierItem host), D-Bus.
+Build needs Rust ≥ 1.96 via [rustup](https://rustup.rs) (Debian's packaged Rust is too old) and no `-dev` packages. Runtime: Plasma (or any StatusNotifierItem host), D-Bus.
 
 ## Android app
 
