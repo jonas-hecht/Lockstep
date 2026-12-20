@@ -107,6 +107,10 @@ KeePassDX opens the file, Lockstep fetches the newest version. Background sync a
 The app trusts user-installed CAs (Caddy's internal CA). `http://` URLs are allowed but flagged as
 unencrypted (useful for testing only).
 
+On Android 17 and newer the app asks for the *Nearby devices* permission on first start. Android
+needs it before an app may connect to anything in the local network. If you deny it, the app can't
+reach the server; allow it later under *Settings → Apps → Lockstep → Permissions*.
+
 ## Development
 
 ```sh

@@ -38,6 +38,10 @@ data class RemoteFile(
 
 data class Version(val id: Long, val sha256: String?, val size: Long, val deleted: Boolean, val createdAt: Long, val deviceName: String)
 
+/** Set by the app: true while Android blocks access to the local network for us (Android 17+). */
+@Volatile
+var localNetworkBlocked: () -> Boolean = { false }
+
 sealed class ApiException(message: String) : IOException(message) {
     class Unauthorized(message: String) : ApiException(message)
     class Conflict : ApiException("Changed on the server in the meantime")
@@ -66,6 +70,12 @@ class Api(serverUrl: String, private val token: String?) {
         val response = try {
             client.newCall(request).execute()
         } catch (e: IOException) {
+            if (localNetworkBlocked()) {
+                throw ApiException.Network(
+                    "Lockstep is not allowed to access the local network. " +
+                        "Allow it in Android settings: Apps → Lockstep → Permissions → Nearby devices.",
+                )
+            }
             throw ApiException.Network("Cannot reach server: ${e.message ?: e.javaClass.simpleName}")
         }
         response.use {
