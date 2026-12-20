@@ -243,11 +243,13 @@ export component AppWindow inherits Window {
                             Text { text: v.title; font-weight: 600; }
                             Text { text: v.detail; font-size: 11px; color: Palette.foreground.with-alpha(0.6); }
                         }
-                        if v.restorable: Button {
-                            text: "Restore";
+                        if v.restorable: VerticalLayout {
+                            alignment: center;
                             horizontal-stretch: 0;
-                            y: (parent.height - self.height) / 2;
-                            clicked => { root.restore(root.versions-file, v.id); }
+                            Button {
+                                text: "Restore";
+                                clicked => { root.restore(root.versions-file, v.id); }
+                            }
                         }
                     }
                 }
