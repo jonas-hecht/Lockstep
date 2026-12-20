@@ -44,17 +44,18 @@ KeePassXC (*Database → Merge from database…*) or KeePassDX (*Merge*), then d
 
 ```sh
 cd server
-docker build -t lockstep-server .
-echo -n 'your password' | docker run --rm -i lockstep-server node src/hash-password.ts > password.hash
+cp .env.example .env                               # set LOCKSTEP_PASSWORD
 cp docker-compose.example.yml docker-compose.yml   # adjust, then:
 docker compose up -d
 ```
 
 The data lives in the `lockstep-data` volume (SQLite + blobs). Include it in your backups.
-The container reads the password hash from a Docker secret; the file must be readable by uid 1000.
+Changing the password does not log out existing devices. Revoke them via `DELETE /api/devices/:id`
+or by logging out on the device.
 
-Environment: `LOCKSTEP_PASSWORD_HASH_FILE` (or `LOCKSTEP_PASSWORD_HASH`), `LOCKSTEP_DATA_DIR` (`/data`),
-`PORT` (`8080`), `LOCKSTEP_MAX_FILE_SIZE` (100 MiB).
+Environment (from `.env`): `LOCKSTEP_PASSWORD` (required), `LOCKSTEP_DATA_DIR` (`/data`),
+`PORT` (`8080`), `LOCKSTEP_MAX_FILE_SIZE` (100 MiB). Local runs (`npm start`) read `server/.env`
+themselves; `ENV_FILE` points to a different file.
 
 ### Caddy
 
@@ -121,8 +122,8 @@ Run a dev server without Docker:
 
 ```sh
 cd server
-LOCKSTEP_PASSWORD_HASH="$(echo -n devpassword | node src/hash-password.ts 2>/dev/null)" \
-  LOCKSTEP_DATA_DIR=/tmp/lockstep-data PORT=8080 node src/main.ts
+cp .env.example .env    # set LOCKSTEP_PASSWORD
+LOCKSTEP_DATA_DIR=/tmp/lockstep-data npm start
 ```
 
 For the phone over USB: `adb reverse tcp:8080 tcp:8080` and use `http://localhost:8080`.

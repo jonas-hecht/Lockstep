@@ -5,7 +5,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { LockstepServer } from '../src/app.ts';
-import { hashPassword } from '../src/auth.ts';
 
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
 const vectors = path.join(import.meta.dirname, '../../test-vectors/kdbx');
@@ -33,7 +32,7 @@ describe('HTTP API', () => {
 
   before(async () => {
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lockstep-test-'));
-    server = new LockstepServer({ dataDir, passwordHash: await hashPassword('correct horse'), maxFileSize: 1024 * 1024, log: () => {} });
+    server = new LockstepServer({ dataDir, password: 'correct horse', maxFileSize: 1024 * 1024, log: () => {} });
     const port = await server.start(0, '127.0.0.1');
     base = `http://127.0.0.1:${port}`;
   });
@@ -174,7 +173,7 @@ describe('HTTP API', () => {
 
   test('data survives a restart', async () => {
     await server.stop();
-    server = new LockstepServer({ dataDir, passwordHash: await hashPassword('correct horse'), maxFileSize: 1024 * 1024, log: () => {} });
+    server = new LockstepServer({ dataDir, password: 'correct horse', maxFileSize: 1024 * 1024, log: () => {} });
     const port = await server.start(0, '127.0.0.1');
     base = `http://127.0.0.1:${port}`;
     const ok = await req('POST', '/api/login', { token: null, body: JSON.stringify({ password: 'correct horse', deviceName: 'laptop' }) });

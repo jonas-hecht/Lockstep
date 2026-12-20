@@ -1,22 +1,22 @@
-import fs from 'node:fs';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { LockstepServer } from './app.ts';
+
+// Local runs read server/.env; in Docker the variables come from compose's env_file.
+const envFile = path.resolve(process.env.ENV_FILE ?? path.join(import.meta.dirname, '..', '.env'));
+if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 function env(name: string, fallback?: string): string {
   const v = process.env[name];
   if (v !== undefined && v !== '') return v;
   if (fallback !== undefined) return fallback;
-  throw new Error(`Environment variable ${name} is required`);
-}
-
-function passwordHash(): string {
-  const file = process.env.LOCKSTEP_PASSWORD_HASH_FILE;
-  if (file) return fs.readFileSync(file, 'utf8').trim();
-  return env('LOCKSTEP_PASSWORD_HASH');
+  console.error(`${name} is not set. Put it into the .env file (see .env.example).`);
+  process.exit(1);
 }
 
 const server = new LockstepServer({
   dataDir: env('LOCKSTEP_DATA_DIR', '/data'),
-  passwordHash: passwordHash(),
+  password: env('LOCKSTEP_PASSWORD'),
   maxFileSize: Number(env('LOCKSTEP_MAX_FILE_SIZE', String(100 * 1024 * 1024))),
 });
 

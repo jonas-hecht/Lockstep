@@ -6,4 +6,4 @@ local.properties
 *.iml
 .idea/
 .kotlin/
-password.hash
+.env

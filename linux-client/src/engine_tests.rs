@@ -49,19 +49,11 @@ fn rand_suffix() -> u128 {
 
 fn start_server() -> Server {
     let dir = TempDir::new("server");
-    let mut h = Command::new("node")
-        .arg(repo().join("server/src/hash-password.ts"))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    h.stdin.take().unwrap().write_all(PASSWORD.as_bytes()).unwrap();
-    let hash = String::from_utf8(h.wait_with_output().unwrap().stdout).unwrap().trim().to_string();
     let mut child = Command::new("node")
         .arg(repo().join("server/src/main.ts"))
         .env("LOCKSTEP_DATA_DIR", &dir.0)
-        .env("LOCKSTEP_PASSWORD_HASH", hash)
+        .env("LOCKSTEP_PASSWORD", PASSWORD)
+        .env("ENV_FILE", dir.0.join("none.env"))
         .env("PORT", "0")
         .env("HOST", "127.0.0.1")
         .process_group(0)

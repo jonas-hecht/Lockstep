@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
-import { newToken, parsePhc, tokenHash, verifyPassword } from './auth.ts';
+import { newToken, passwordMatches, tokenHash } from './auth.ts';
 import { BlobStore, TooLargeError, type StagedBlob } from './blobs.ts';
 import { Db, type Device, type FileInfo } from './db.ts';
 import { isValidFileName } from './names.ts';
@@ -10,7 +10,7 @@ import { validateContent } from './validate.ts';
 
 export type Config = {
   dataDir: string;
-  passwordHash: string;
+  password: string;
   maxFileSize: number;
   /** Clock override for tests. */
   now?: () => number;
@@ -68,13 +68,11 @@ export class LockstepServer {
   readonly blobs: BlobStore;
   readonly http: http.Server;
   private readonly cfg: Required<Config>;
-  private readonly phc: ReturnType<typeof parsePhc>;
   private readonly subscribers = new Set<ServerResponse>();
   private timers: NodeJS.Timeout[] = [];
 
   constructor(config: Config) {
     this.cfg = { now: Date.now, log: (m) => console.log(`${new Date().toISOString()} ${m}`), ...config };
-    this.phc = parsePhc(config.passwordHash);
     this.db = new Db(path.join(config.dataDir, 'lockstep.db'));
     this.blobs = new BlobStore(config.dataDir);
     this.http = http.createServer((req, res) => {
@@ -197,7 +195,7 @@ export class LockstepServer {
     if (typeof password !== 'string' || !deviceName) {
       throw new HttpError(400, 'bad_request', 'password and deviceName are required');
     }
-    if (!(await verifyPassword(this.phc, password))) throw new HttpError(401, 'wrong_password', 'Wrong password');
+    if (!passwordMatches(this.cfg.password, password)) throw new HttpError(401, 'wrong_password', 'Wrong password');
     const token = newToken();
     const deviceId = this.db.addDevice(deviceName, tokenHash(token), this.cfg.now());
     this.cfg.log(`login: new device "${deviceName}" (#${deviceId})`);

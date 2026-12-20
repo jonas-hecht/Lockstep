@@ -10,7 +10,6 @@
   },
   "scripts": {
     "start": "node src/main.ts",
-    "hash-password": "node src/hash-password.ts",
     "test": "node --test 'test/**/*.test.ts'",
     "typecheck": "tsc"
   },

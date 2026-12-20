@@ -35,7 +35,7 @@ All endpoints except `GET /api/health` and `POST /api/login` require
 `POST /api/login` with JSON `{ "password": "...", "deviceName": "laptop" }`
 returns `201 { "token": "...", "deviceId": 3 }`. The token is a random 32-byte
 value (base64url). The server stores only its SHA-256. Wrong password →
-`401`. The server's password is configured as an Argon2id PHC string.
+`401`. The server's password comes from the `LOCKSTEP_PASSWORD` environment variable (`.env` file).
 
 `POST /api/logout` revokes the calling token. `GET /api/devices` lists
 devices, `DELETE /api/devices/:id` revokes one.
