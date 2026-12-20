@@ -12,6 +12,11 @@ test-vectors/    Shared test data every component's test suite runs
 assets/          Logo and icon generation
 ```
 
+<p>
+  <img src="docs/screenshots/linux-files.png" width="300" alt="Linux tray window">
+  <img src="docs/screenshots/android-files.png" width="300" alt="Android app">
+</p>
+
 ## How files are protected
 
 > The server never overwrites anything, and a client never replaces a copy it cannot prove is healthy.
