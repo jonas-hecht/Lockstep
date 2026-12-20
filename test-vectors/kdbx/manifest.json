@@ -1,0 +1,92 @@
+{
+  "cases": [
+    {
+      "file": "valid-kdbx4.kdbx",
+      "valid": true
+    },
+    {
+      "file": "valid-kdbx3.kdbx",
+      "valid": true
+    },
+    {
+      "file": "empty.kdbx",
+      "valid": false,
+      "error": "empty_file"
+    },
+    {
+      "file": "zeros.kdbx",
+      "valid": false,
+      "error": "not_kdbx"
+    },
+    {
+      "file": "text.kdbx",
+      "valid": false,
+      "error": "not_kdbx"
+    },
+    {
+      "file": "kdb1.kdbx",
+      "valid": false,
+      "error": "not_kdbx"
+    },
+    {
+      "file": "kdbx4-only-signature.kdbx",
+      "valid": false,
+      "error": "truncated"
+    },
+    {
+      "file": "kdbx4-truncated-in-header.kdbx",
+      "valid": false,
+      "error": "truncated"
+    },
+    {
+      "file": "kdbx4-truncated-after-header.kdbx",
+      "valid": false,
+      "error": "truncated"
+    },
+    {
+      "file": "kdbx4-truncated-half.kdbx",
+      "valid": false,
+      "error": "truncated"
+    },
+    {
+      "file": "kdbx4-missing-final-block.kdbx",
+      "valid": false,
+      "error": "truncated"
+    },
+    {
+      "file": "kdbx4-truncated-by-1.kdbx",
+      "valid": false,
+      "error": "truncated"
+    },
+    {
+      "file": "kdbx4-trailing-data.kdbx",
+      "valid": false,
+      "error": "trailing_data"
+    },
+    {
+      "file": "kdbx4-header-corrupt.kdbx",
+      "valid": false,
+      "error": "header_corrupt"
+    },
+    {
+      "file": "kdbx-version5.kdbx",
+      "valid": false,
+      "error": "unsupported_version"
+    },
+    {
+      "file": "kdbx3-truncated-by-1.kdbx",
+      "valid": false,
+      "error": "truncated"
+    },
+    {
+      "file": "kdbx3-truncated-in-header.kdbx",
+      "valid": false,
+      "error": "truncated"
+    },
+    {
+      "file": "kdbx3-header-only.kdbx",
+      "valid": false,
+      "error": "truncated"
+    }
+  ]
+}

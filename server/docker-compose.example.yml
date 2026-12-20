@@ -1,0 +1,29 @@
+# Lockstep server. Put your reverse proxy (TLS) in front of port 8080.
+#
+# 1. Create the password hash file:
+#      docker run --rm -it lockstep-server node src/hash-password.ts > password.hash
+#    (or: echo -n 'your password' | docker run --rm -i lockstep-server node src/hash-password.ts > password.hash)
+# 2. docker compose up -d
+services:
+  lockstep:
+    build: .
+    image: lockstep-server
+    container_name: lockstep
+    restart: unless-stopped
+    environment:
+      LOCKSTEP_PASSWORD_HASH_FILE: /run/secrets/lockstep_password_hash
+      # LOCKSTEP_MAX_FILE_SIZE: "104857600"  # bytes, default 100 MiB
+    secrets:
+      - lockstep_password_hash
+    volumes:
+      - lockstep-data:/data
+    ports:
+      # Only needed if the proxy is not on the same Docker network.
+      - "8080:8080"
+
+secrets:
+  lockstep_password_hash:
+    file: ./password.hash
+
+volumes:
+  lockstep-data:

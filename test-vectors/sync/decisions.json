@@ -1,0 +1,20 @@
+{
+  "comment": "L = local hash, R = remote head hash, B = base hash; null = absent. Actions: in_sync, download, delete_local, upload (If-Match: B), create (If-None-Match: *), delete_remote (If-Match: B), conflict.",
+  "cases": [
+    { "name": "nothing anywhere",                 "base": null, "local": null, "remote": null, "action": "in_sync" },
+    { "name": "both identical, never synced",     "base": null, "local": "A",  "remote": "A",  "action": "in_sync" },
+    { "name": "both identical, stale base",       "base": "X",  "local": "A",  "remote": "A",  "action": "in_sync" },
+    { "name": "both deleted",                     "base": "A",  "local": null, "remote": null, "action": "in_sync" },
+    { "name": "unchanged",                        "base": "A",  "local": "A",  "remote": "A",  "action": "in_sync" },
+    { "name": "new remote file",                  "base": null, "local": null, "remote": "A",  "action": "download" },
+    { "name": "remote changed",                   "base": "A",  "local": "A",  "remote": "C",  "action": "download" },
+    { "name": "remote deleted",                   "base": "A",  "local": "A",  "remote": null, "action": "delete_local" },
+    { "name": "new local file",                   "base": null, "local": "A",  "remote": null, "action": "create" },
+    { "name": "local changed",                    "base": "A",  "local": "C",  "remote": "A",  "action": "upload" },
+    { "name": "local deleted",                    "base": "A",  "local": null, "remote": "A",  "action": "delete_remote" },
+    { "name": "local deleted, remote changed",    "base": "A",  "local": null, "remote": "C",  "action": "download" },
+    { "name": "remote deleted, local changed",    "base": "A",  "local": "C",  "remote": null, "action": "create" },
+    { "name": "both changed differently",         "base": "A",  "local": "C",  "remote": "D",  "action": "conflict" },
+    { "name": "both created differently",         "base": null, "local": "C",  "remote": "D",  "action": "conflict" }
+  ]
+}
