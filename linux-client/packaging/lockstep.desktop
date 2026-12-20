@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Lockstep
+GenericName=File sync
+Comment=Keeps your KeePass database in sync
+Exec=lockstep
+Icon=lockstep
+Terminal=false
+Categories=Network;FileTransfer;Utility;
+StartupNotify=false
+X-GNOME-Autostart-enabled=true

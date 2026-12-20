@@ -1,0 +1,257 @@
+import { Button, LineEdit, ListView, Palette, ScrollView } from "std-widgets.slint";
+
+export struct FileItem {
+    name: string,
+    detail: string,
+    // "synced" | "pending" | "error"
+    state: string,
+    error: string,
+}
+
+export struct VersionItem {
+    id: int,
+    title: string,
+    detail: string,
+    restorable: bool,
+}
+
+component StatusBadge inherits Rectangle {
+    in property <string> kind;
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    background: kind == "ok" ? #16a34a : kind == "sync" ? #2563eb : kind == "error" ? #dc2626 : #6b7280;
+}
+
+component IconButton inherits Rectangle {
+    in property <string> text;
+    in property <string> glyph;
+    callback clicked;
+    height: 52px;
+    border-radius: 8px;
+    background: ta.pressed ? Palette.alternate-background.darker(10%) : ta.has-hover ? Palette.alternate-background : transparent;
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        Text { text: root.glyph; font-size: 18px; horizontal-alignment: center; color: Palette.foreground; }
+        Text { text: root.text; font-size: 11px; horizontal-alignment: center; color: Palette.foreground; }
+    }
+}
+
+component FileRow inherits Rectangle {
+    in property <FileItem> item;
+    callback clicked;
+    height: 56px;
+    border-radius: 6px;
+    background: ta.has-hover ? Palette.alternate-background : transparent;
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        Image {
+            source: @image-url("../icons/lockstep.svg");
+            width: 28px;
+            height: 28px;
+            y: (parent.height - self.height) / 2;
+            opacity: 0.85;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.item.name; font-weight: 600; overflow: elide; color: Palette.foreground; }
+            Text {
+                text: root.item.state == "error" ? root.item.error : root.item.detail;
+                font-size: 11px;
+                overflow: elide;
+                color: root.item.state == "error" ? #dc2626 : Palette.foreground.with-alpha(0.6);
+            }
+        }
+        Text {
+            text: root.item.state == "synced" ? "✓" : root.item.state == "error" ? "!" : "↻";
+            vertical-alignment: center;
+            font-size: 16px;
+            font-weight: 700;
+            color: root.item.state == "synced" ? #16a34a : root.item.state == "error" ? #dc2626 : #2563eb;
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Lockstep";
+    icon: @image-url("../icons/lockstep-128.png");
+    preferred-width: 400px;
+    preferred-height: 540px;
+    min-width: 340px;
+    min-height: 420px;
+
+    // 0 = files, 1 = settings, 2 = versions
+    in-out property <int> page: 0;
+    in property <string> status-kind: "setup";
+    in property <string> status-title: "Not connected";
+    in property <string> status-detail;
+    in property <[FileItem]> files;
+    in property <bool> paused;
+
+    in-out property <string> server-url;
+    in-out property <string> device-name;
+    in-out property <string> folder;
+    in-out property <string> password;
+    in property <bool> logged-in;
+    in property <bool> busy;
+    in property <string> settings-message;
+    in property <bool> settings-error;
+
+    in property <string> versions-file;
+    in property <[VersionItem]> versions;
+    in property <string> versions-message;
+
+    callback sync-now();
+    callback toggle-pause();
+    callback open-folder();
+    callback show-versions(string);
+    callback restore(string, int);
+    callback connect();
+    callback logout();
+    callback quit();
+
+    VerticalLayout {
+        // ---------------- header ----------------
+        Rectangle {
+            height: 72px;
+            background: @linear-gradient(135deg, #14b8a6 0%, #0f4c5c 100%);
+            HorizontalLayout {
+                padding: 14px;
+                spacing: 12px;
+                Image { source: @image-url("../icons/lockstep.svg"); width: 44px; height: 44px; }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: "Lockstep"; font-size: 17px; font-weight: 700; color: white; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        StatusBadge { kind: root.status-kind; y: 3px; }
+                        Text { text: root.status-title; font-size: 12px; color: white.with-alpha(0.92); overflow: elide; }
+                    }
+                }
+            }
+        }
+
+        // ---------------- files ----------------
+        if root.page == 0: VerticalLayout {
+            padding: 8px;
+            spacing: 6px;
+            if root.status-detail != "": Rectangle {
+                background: root.status-kind == "error" ? #dc2626.with-alpha(0.12) : Palette.alternate-background;
+                border-radius: 6px;
+                height: detail-text.preferred-height + 16px;
+                detail-text := Text {
+                    x: 10px;
+                    width: parent.width - 20px;
+                    text: root.status-detail;
+                    wrap: word-wrap;
+                    font-size: 12px;
+                    color: root.status-kind == "error" ? #b91c1c : Palette.foreground;
+                }
+            }
+            if root.files.length == 0: Text {
+                vertical-stretch: 1;
+                text: root.status-kind == "setup" ? "Open Settings to connect to your server." : "No files yet.\nPut files into your Lockstep folder.";
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                color: Palette.foreground.with-alpha(0.6);
+            }
+            if root.files.length > 0: ListView {
+                vertical-stretch: 1;
+                for f in root.files: FileRow {
+                    item: f;
+                    clicked => { root.show-versions(f.name); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                IconButton { glyph: "📂"; text: "Open folder"; clicked => { root.open-folder(); } }
+                IconButton { glyph: "⟳"; text: "Sync now"; clicked => { root.sync-now(); } }
+                IconButton { glyph: root.paused ? "▶" : "⏸"; text: root.paused ? "Resume" : "Pause"; clicked => { root.toggle-pause(); } }
+                IconButton { glyph: "⚙"; text: "Settings"; clicked => { root.page = 1; } }
+            }
+        }
+
+        // ---------------- settings ----------------
+        if root.page == 1: VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text { text: "Server URL"; font-size: 12px; }
+            LineEdit { text <=> root.server-url; placeholder-text: "https://lockstep.home.lan"; enabled: !root.busy; }
+            Text { text: "Device name"; font-size: 12px; }
+            LineEdit { text <=> root.device-name; enabled: !root.busy; }
+            Text { text: "Sync folder"; font-size: 12px; }
+            LineEdit { text <=> root.folder; enabled: !root.busy; }
+            Text { text: root.logged-in ? "Password (only to log in again)" : "Password"; font-size: 12px; }
+            LineEdit { text <=> root.password; input-type: InputType.password; enabled: !root.busy; accepted => { root.connect(); } }
+            if root.settings-message != "": Text {
+                text: root.settings-message;
+                wrap: word-wrap;
+                font-size: 12px;
+                color: root.settings-error ? #dc2626 : #16a34a;
+            }
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                spacing: 8px;
+                Button { text: "Back"; clicked => { root.page = 0; } }
+                if root.logged-in: Button { text: "Log out"; enabled: !root.busy; clicked => { root.logout(); } }
+                Rectangle { horizontal-stretch: 1; }
+                Button { text: root.busy ? "Connecting…" : "Save & connect"; primary: true; enabled: !root.busy; clicked => { root.connect(); } }
+            }
+            HorizontalLayout {
+                Rectangle { horizontal-stretch: 1; }
+                Button { text: "Quit Lockstep"; clicked => { root.quit(); } }
+            }
+        }
+
+        // ---------------- versions ----------------
+        if root.page == 2: VerticalLayout {
+            padding: 8px;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 8px;
+                Button { text: "‹ Back"; horizontal-stretch: 0; clicked => { root.page = 0; } }
+                Text { text: root.versions-file; font-weight: 700; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            }
+            Text {
+                text: root.versions-message != "" ? root.versions-message : "Restoring makes an old version the newest one on all devices. Nothing is deleted.";
+                wrap: word-wrap;
+                font-size: 11px;
+                color: Palette.foreground.with-alpha(0.65);
+            }
+            ListView {
+                vertical-stretch: 1;
+                for v in root.versions: Rectangle {
+                    height: 50px;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 8px;
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Text { text: v.title; font-weight: 600; }
+                            Text { text: v.detail; font-size: 11px; color: Palette.foreground.with-alpha(0.6); }
+                        }
+                        if v.restorable: Button {
+                            text: "Restore";
+                            horizontal-stretch: 0;
+                            y: (parent.height - self.height) / 2;
+                            clicked => { root.restore(root.versions-file, v.id); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
