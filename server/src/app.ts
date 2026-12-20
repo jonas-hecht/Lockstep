@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
@@ -73,6 +74,7 @@ export class LockstepServer {
 
   constructor(config: Config) {
     this.cfg = { now: Date.now, log: (m) => console.log(`${new Date().toISOString()} ${m}`), ...config };
+    mkdirSync(config.dataDir, { recursive: true });
     this.db = new Db(path.join(config.dataDir, 'lockstep.db'));
     this.blobs = new BlobStore(config.dataDir);
     this.http = http.createServer((req, res) => {
