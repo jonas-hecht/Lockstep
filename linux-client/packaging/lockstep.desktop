@@ -8,4 +8,5 @@ Icon=lockstep
 Terminal=false
 Categories=Network;FileTransfer;Utility;
 StartupNotify=false
+StartupWMClass=lockstep
 X-GNOME-Autostart-enabled=true

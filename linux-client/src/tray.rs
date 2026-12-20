@@ -13,6 +13,34 @@ pub struct Tray {
     pub paused: bool,
     pub tx: Sender<Msg>,
     pub ui: slint::Weak<AppWindow>,
+    /// Icon theme dir with the monochrome SVGs (see `install_icons`).
+    pub icon_theme_path: String,
+}
+
+const MONO_ICONS: [(&str, &str); 5] = [
+    ("ok", include_str!("../icons/tray/lockstep-ok.svg")),
+    ("sync", include_str!("../icons/tray/lockstep-sync.svg")),
+    ("error", include_str!("../icons/tray/lockstep-error.svg")),
+    ("paused", include_str!("../icons/tray/lockstep-paused.svg")),
+    ("offline", include_str!("../icons/tray/lockstep-offline.svg")),
+];
+
+/// Writes the monochrome tray icons as a small icon theme to `<data>/icons` and returns that path.
+/// The SVGs use KDE's color-scheme stylesheet, so Plasma draws them in the panel's text color.
+/// (Plasma derives the app name from the path, which therefore must end in `lockstep/icons`.)
+pub fn install_icons(data_dir: &std::path::Path) -> std::io::Result<String> {
+    let base = data_dir.join("icons");
+    let dir = base.join("hicolor/scalable/status");
+    std::fs::create_dir_all(&dir)?;
+    for (kind, svg) in MONO_ICONS {
+        std::fs::write(dir.join(format!("lockstep-{kind}.svg")), svg)?;
+    }
+    Ok(base.to_string_lossy().into_owned())
+}
+
+fn icon_name(kind: &str) -> String {
+    let kind = if MONO_ICONS.iter().any(|(k, _)| *k == kind) { kind } else { "offline" };
+    format!("lockstep-{kind}")
 }
 
 fn icon(kind: &str) -> Vec<ksni::Icon> {
@@ -85,8 +113,20 @@ impl ksni::Tray for Tray {
         }
     }
 
+    fn icon_theme_path(&self) -> String {
+        self.icon_theme_path.clone()
+    }
+
+    fn icon_name(&self) -> String {
+        icon_name(self.kind)
+    }
+
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
         icon(self.kind)
+    }
+
+    fn attention_icon_name(&self) -> String {
+        icon_name("error")
     }
 
     fn attention_icon_pixmap(&self) -> Vec<ksni::Icon> {

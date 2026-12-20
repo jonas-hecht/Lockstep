@@ -101,6 +101,9 @@ fn main() -> anyhow::Result<()> {
     let icon_path = icon_path.to_string_lossy().to_string();
 
     let ui = AppWindow::new()?;
+    // Lets KDE match the window to lockstep.desktop (taskbar icon). Needs the backend that
+    // AppWindow::new() starts, and must happen before the window is first shown.
+    slint::set_xdg_app_id("lockstep")?;
     let status = engine::new_status();
     let (tx, rx) = mpsc::channel::<Msg>();
 
@@ -113,7 +116,11 @@ fn main() -> anyhow::Result<()> {
     let logged_in = cfg.is_complete() && token::load(&dirs, &cfg.server_url).is_some();
     ui.set_logged_in(logged_in);
 
-    let tray = tray::Tray { kind: "offline", tooltip: "Starting…".into(), paused: cfg.paused, tx: tx.clone(), ui: ui.as_weak() }
+    let icon_theme_path = tray::install_icons(&dirs.data).unwrap_or_else(|e| {
+        log::warn!("cannot write tray icons: {e}");
+        String::new()
+    });
+    let tray = tray::Tray { kind: "offline", tooltip: "Starting…".into(), paused: cfg.paused, tx: tx.clone(), ui: ui.as_weak(), icon_theme_path }
         .spawn()
         .map_err(|e| anyhow::anyhow!("cannot create tray icon: {e}"))?;
 
