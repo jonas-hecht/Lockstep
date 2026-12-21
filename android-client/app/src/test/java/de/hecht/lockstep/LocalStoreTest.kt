@@ -3,6 +3,7 @@ package de.hecht.lockstep
 import de.hecht.lockstep.data.LocalChangedException
 import de.hecht.lockstep.data.LocalStore
 import de.hecht.lockstep.data.LocalStore.WriteResult
+import de.hecht.lockstep.data.RemoteFile
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,6 +51,27 @@ class LocalStoreTest {
         assertTrue(r.toString(), r is WriteResult.StaleConflict)
         assertArrayEquals(v3, store.read("db.kdbx"))
         assertArrayEquals(v4, store.read((r as WriteResult.StaleConflict).copyName))
+    }
+
+    @Test
+    fun serverFileListSurvivesARestartUntilTheServerChanges() {
+        val root = Files.createTempDirectory("lockstep").toFile()
+        val files = listOf(
+            RemoteFile("db.kdbx", "abc", 10, false, 1, 2, "laptop", 3, 4),
+            RemoteFile("gone.txt", null, 0, true, 1, 2, "laptop", 5, 2),
+        ).associateBy { it.name }
+        LocalStore(root).apply {
+            bindServer("https://one")
+            setBase("db.kdbx", "abc")
+            setRemote(files)
+        }
+        val restarted = LocalStore(root)
+        assertEquals(files, restarted.remote())
+        assertEquals("abc", restarted.base("db.kdbx"))
+        restarted.bindServer("https://one")
+        assertEquals(files, restarted.remote())
+        restarted.bindServer("https://two")
+        assertTrue(LocalStore(root).remote().isEmpty())
     }
 
     @Test(expected = LocalChangedException::class)

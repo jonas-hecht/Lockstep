@@ -1,5 +1,6 @@
 package de.hecht.lockstep.data
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -28,6 +29,8 @@ class LocalStore(root: File) {
     private val bases = mutableMapOf<String, String>()
     /** Hash of the content most recently handed out to a reader (e.g. KeePassDX opening the database). */
     private val lastRead = mutableMapOf<String, String>()
+    /** The server's files as last seen, so that they can be shown correctly while offline. */
+    private var remote: Map<String, RemoteFile> = emptyMap()
     private var stateServer = ""
     private val hashCache = mutableMapOf<String, Triple<Long, Long, String>>()
 
@@ -43,6 +46,7 @@ class LocalStore(root: File) {
             stateServer = o.optString("server")
             o.optJSONObject("bases")?.let { b -> b.keys().forEach { bases[it] = b.getString(it) } }
             o.optJSONObject("lastRead")?.let { b -> b.keys().forEach { lastRead[it] = b.getString(it) } }
+            o.optJSONArray("remote")?.let { a -> remote = List(a.length()) { RemoteFile.from(a.getJSONObject(it)) }.associateBy { it.name } }
         }
     }
 
@@ -51,14 +55,16 @@ class LocalStore(root: File) {
             .put("server", stateServer)
             .put("bases", JSONObject(bases as Map<*, *>))
             .put("lastRead", JSONObject(lastRead as Map<*, *>))
+            .put("remote", JSONArray(remote.values.map { it.toJson() }))
         writeAtomic(stateFile, o.toString(2).toByteArray())
     }
 
-    /** Forgets all bases when the server changes (files then get merged like a first sync). */
+    /** Forgets all bases and the server's file list when the server changes (files then get merged like a first sync). */
     fun bindServer(serverUrl: String) = synchronized(lock) {
         if (stateServer != serverUrl) {
             stateServer = serverUrl
             bases.clear()
+            remote = emptyMap()
             saveState()
         }
     }
@@ -70,6 +76,15 @@ class LocalStore(root: File) {
         val old = bases[name]
         if (hash == null) bases.remove(name) else bases[name] = hash
         if (old != hash) saveState()
+    }
+
+    fun remote(): Map<String, RemoteFile> = synchronized(lock) { remote }
+
+    fun setRemote(files: Map<String, RemoteFile>) = synchronized(lock) {
+        if (remote != files) {
+            remote = files
+            saveState()
+        }
     }
 
     fun markRead(name: String, hash: String) = synchronized(lock) {

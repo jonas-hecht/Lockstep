@@ -8,7 +8,6 @@ import de.hecht.lockstep.data.ApiException
 import de.hecht.lockstep.data.LocalChangedException
 import de.hecht.lockstep.data.LocalStore
 import de.hecht.lockstep.data.Names
-import de.hecht.lockstep.data.RemoteFile
 import de.hecht.lockstep.data.Settings
 import de.hecht.lockstep.data.Validate
 import de.hecht.lockstep.data.decide
@@ -52,7 +51,6 @@ class SyncEngine(private val context: Context, val store: LocalStore, val settin
     private val fileErrors = mutableMapOf<String, String>()
     private val notified = mutableSetOf<String>()
     private val executor = Executors.newCachedThreadPool()
-    private var lastRemote: Map<String, RemoteFile> = emptyMap()
 
     /** Called after files change locally, e.g. from the documents provider. */
     var onFilesChanged: () -> Unit = {}
@@ -116,7 +114,7 @@ class SyncEngine(private val context: Context, val store: LocalStore, val settin
     /** One pass over all files. Returns true if something changed concurrently and the pass should be retried. */
     private fun pass(api: Api): Boolean {
         val remote = api.list().associateBy { it.name }
-        lastRemote = remote
+        store.setRemote(remote)
         val local = store.list()
         // 0-byte files are placeholders of documents still being created: leave them alone.
         val placeholders = local.filter { it.size == 0L }.map { it.name }.toSet()
@@ -155,8 +153,9 @@ class SyncEngine(private val context: Context, val store: LocalStore, val settin
                             } else {
                                 Validate.validate(name, data)?.let { throw IllegalStateException("not uploaded, the local file looks damaged: ${it.message}") }
                                 try {
-                                    api.upload(name, data, if (action == Action.UPLOAD) b else null)
+                                    val uploaded = api.upload(name, data, if (action == Action.UPLOAD) b else null)
                                     store.setBase(name, l)
+                                    store.setRemote(store.remote() + (name to uploaded))
                                 } catch (e: ApiException.Conflict) {
                                     retry = true
                                 }
@@ -166,6 +165,7 @@ class SyncEngine(private val context: Context, val store: LocalStore, val settin
                     Action.DELETE_REMOTE -> try {
                         api.delete(name, b!!)
                         store.setBase(name, null)
+                        store.setRemote(store.remote() - name)
                     } catch (e: ApiException.NotFound) {
                         store.setBase(name, null)
                     } catch (e: ApiException.Conflict) {
@@ -197,7 +197,8 @@ class SyncEngine(private val context: Context, val store: LocalStore, val settin
         if (Validate.validate(name, data) == null) {
             val copy = Names.conflictName(name, settings.deviceName, LocalDateTime.now())
             try {
-                api.upload(copy, data, null)
+                val uploaded = api.upload(copy, data, null)
+                store.setRemote(store.remote() + (copy to uploaded))
             } catch (_: ApiException.Conflict) {
             }
             store.replace(copy, data, null)
@@ -224,9 +225,10 @@ class SyncEngine(private val context: Context, val store: LocalStore, val settin
 
     fun publishFiles() {
         val local = store.list().associateBy { it.name }
-        val names = (local.keys + lastRemote.filterValues { !it.deleted }.keys).toSortedSet(String.CASE_INSENSITIVE_ORDER)
+        val remote = store.remote()
+        val names = (local.keys + remote.filterValues { !it.deleted }.keys).toSortedSet(String.CASE_INSENSITIVE_ORDER)
         val rows = names.map { name ->
-            val r = lastRemote[name]?.takeIf { !it.deleted }
+            val r = remote[name]?.takeIf { !it.deleted }
             val l = local[name]
             FileRow(
                 name = name,
@@ -248,7 +250,7 @@ class SyncEngine(private val context: Context, val store: LocalStore, val settin
     }
 
     fun resetStatus() {
-        lastRemote = emptyMap()
+        store.setRemote(emptyMap())
         fileErrors.clear()
         _status.value = SyncStatus()
         publishFiles()

@@ -21,6 +21,17 @@ data class RemoteFile(
     val versionId: Long,
     val versionCount: Long,
 ) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("name", name)
+        .put("sha256", sha256 ?: JSONObject.NULL)
+        .put("size", size)
+        .put("deleted", deleted)
+        .put("createdAt", createdAt)
+        .put("modifiedAt", modifiedAt)
+        .put("modifiedBy", modifiedBy)
+        .put("versionId", versionId)
+        .put("versionCount", versionCount)
+
     companion object {
         fun from(o: JSONObject) = RemoteFile(
             name = o.getString("name"),
