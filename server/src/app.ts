@@ -2,12 +2,13 @@ import { mkdirSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
-import { newToken, passwordMatches, tokenHash } from './auth.ts';
+import { bearerToken, cookieToken, newToken, passwordMatches, sessionCookie, tokenHash } from './auth.ts';
 import { BlobStore, TooLargeError, type StagedBlob } from './blobs.ts';
-import { Db, type Device, type FileInfo } from './db.ts';
+import { Db, type Access, type Device, type FileInfo } from './db.ts';
 import { isValidFileName } from './names.ts';
 import { runRetention } from './retention.ts';
 import { validateContent } from './validate.ts';
+import { sendWebFile } from './web.ts';
 
 export type Config = {
   dataDir: string;
@@ -33,6 +34,7 @@ class HttpError extends Error {
 const SHA_RE = /^[0-9a-f]{64}$/;
 const RETENTION_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const PING_INTERVAL_MS = 25_000;
+const WEB_SESSION_IDLE_MS = 24 * 60 * 60 * 1000;
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   const data = Buffer.from(JSON.stringify(body));
@@ -108,7 +110,9 @@ export class LockstepServer {
 
   async retention(): Promise<void> {
     try {
-      await runRetention(this.db, this.blobs, this.cfg.now(), this.cfg.log);
+      const now = this.cfg.now();
+      this.db.revokeIdleReadDevices(now - WEB_SESSION_IDLE_MS, now);
+      await runRetention(this.db, this.blobs, now, this.cfg.log);
     } catch (e) {
       this.cfg.log(`retention failed: ${String(e)}`);
     }
@@ -128,11 +132,14 @@ export class LockstepServer {
   }
 
   private authenticate(req: IncomingMessage): Device {
-    const header = req.headers.authorization ?? '';
-    const m = /^Bearer\s+(\S+)$/i.exec(header);
-    const device = m ? this.db.deviceByTokenHash(tokenHash(m[1]!)) : null;
-    if (!device) throw new HttpError(401, 'unauthorized', 'Missing or invalid token');
+    const bearer = bearerToken(req);
+    const token = bearer ?? cookieToken(req);
+    const device = token ? this.db.deviceByTokenHash(tokenHash(token)) : null;
     const now = this.cfg.now();
+    const expired = device?.access === 'read' && now - device.lastSeenAt > WEB_SESSION_IDLE_MS;
+    // Browsers attach cookies on their own, so a cookie must never carry write access (CSRF).
+    const writableCookie = !bearer && device?.access === 'full';
+    if (!device || expired || writableCookie) throw new HttpError(401, 'unauthorized', 'Missing or invalid token');
     if (now - device.lastSeenAt > 60_000) this.db.touchDevice(device.id, now);
     return device;
   }
@@ -145,17 +152,27 @@ export class LockstepServer {
     } catch {
       throw new HttpError(400, 'bad_request', 'Malformed URL');
     }
-    if (segments[0] !== 'api') throw new HttpError(404, 'not_found', 'Not found');
-    const [, resource, name, sub, idStr, action] = segments;
     const method = req.method ?? 'GET';
+    if (segments[0] !== 'api') {
+      if (method === 'GET' && sendWebFile(res, url.pathname)) return;
+      throw new HttpError(404, 'not_found', 'Not found');
+    }
+    const [, resource, name, sub, idStr, action] = segments;
 
     if (resource === 'health' && segments.length === 2 && method === 'GET') return sendJson(res, 200, { ok: true });
-    if (resource === 'login' && segments.length === 2 && method === 'POST') return this.login(req, res);
+    if (resource === 'login' && segments.length === 2 && method === 'POST') return this.login(req, res, 'full');
+    if (resource === 'web-login' && segments.length === 2 && method === 'POST') return this.login(req, res, 'read');
 
     const device = this.authenticate(req);
+    if (device.access === 'read') {
+      const reading = method === 'GET' && (resource === 'files' || resource === 'events');
+      const leaving = method === 'POST' && resource === 'logout';
+      if (!reading && !leaving) throw new HttpError(403, 'read_only', 'This session can only read and download');
+    }
 
     if (resource === 'logout' && segments.length === 2 && method === 'POST') {
       this.db.revokeDevice(device.id, this.cfg.now());
+      if (device.access === 'read') res.setHeader('Set-Cookie', sessionCookie(req, null));
       return sendJson(res, 200, { ok: true });
     }
     if (resource === 'devices') {
@@ -190,7 +207,7 @@ export class LockstepServer {
     throw new HttpError(404, 'not_found', 'Not found');
   }
 
-  private async login(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  private async login(req: IncomingMessage, res: ServerResponse, access: Access): Promise<void> {
     const body = await readJson(req);
     const password = body.password;
     const deviceName = typeof body.deviceName === 'string' ? body.deviceName.trim().slice(0, 64) : '';
@@ -199,8 +216,12 @@ export class LockstepServer {
     }
     if (!passwordMatches(this.cfg.password, password)) throw new HttpError(401, 'wrong_password', 'Wrong password');
     const token = newToken();
-    const deviceId = this.db.addDevice(deviceName, tokenHash(token), this.cfg.now());
-    this.cfg.log(`login: new device "${deviceName}" (#${deviceId})`);
+    const deviceId = this.db.addDevice(deviceName, tokenHash(token), access, this.cfg.now());
+    this.cfg.log(`login: new ${access === 'read' ? 'web session' : 'device'} "${deviceName}" (#${deviceId})`);
+    if (access === 'read') {
+      res.setHeader('Set-Cookie', sessionCookie(req, token));
+      return sendJson(res, 201, { deviceId });
+    }
     sendJson(res, 201, { token, deviceId });
   }
 
@@ -235,6 +256,7 @@ export class LockstepServer {
       'Content-Length': size,
       ETag: `"${sha256}"`,
       'X-Content-SHA256': sha256,
+      'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
     });
     stream.pipe(res);

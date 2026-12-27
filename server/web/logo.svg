@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="1" stop-color="#0f4c5c"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
+  <g id="glyph">
+    <!-- shackle = sync arrow: left leg, arc over the top, arrowhead heading back down -->
+    <path d="M84 130 V108 A44 44 0 0 1 161.7 79.7" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
+    <path d="M180.6 63.2 L181.5 102.5 L143.8 95.6 Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+    <!-- body -->
+    <rect x="58" y="120" width="140" height="100" rx="22" fill="#fff"/>
+    <!-- keyhole -->
+    <circle cx="128" cy="160" r="14" fill="#0f5f66"/>
+    <path d="M121.5 166 H134.5 L138 194 H118 Z" fill="#0f5f66" stroke="#0f5f66" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+</svg>

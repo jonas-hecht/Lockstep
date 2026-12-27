@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "lib": ["es2024", "dom", "dom.iterable"]
+  },
+  "include": ["app.js"]
+}

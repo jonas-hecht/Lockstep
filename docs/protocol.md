@@ -1,8 +1,9 @@
 # Lockstep protocol
 
 This document is the contract between the server (`server/`), the Linux client
-(`linux-client/`) and the Android client (`android-client/`). Shared test data
-lives in `test-vectors/`; every component runs it in its test suite.
+(`linux-client/`), the Android client (`android-client/`) and the read-only web
+client (`server/web/`). Shared test data lives in `test-vectors/`; the server and
+the two syncing clients run it in their test suites.
 
 ## Guiding rule
 
@@ -29,8 +30,9 @@ Clients ignore local files whose names are invalid or temporary (see
 
 ## Authentication
 
-All endpoints except `GET /api/health` and `POST /api/login` require
-`Authorization: Bearer <token>`.
+All endpoints except `GET /api/health`, `POST /api/login` and
+`POST /api/web-login` require `Authorization: Bearer <token>` or a web session
+cookie.
 
 `POST /api/login` with JSON `{ "password": "...", "deviceName": "laptop" }`
 returns `201 { "token": "...", "deviceId": 3 }`. The token is a random 32-byte
@@ -38,7 +40,20 @@ value (base64url). The server stores only its SHA-256. Wrong password →
 `401`. The server's password comes from the `LOCKSTEP_PASSWORD` environment variable (`.env` file).
 
 `POST /api/logout` revokes the calling token. `GET /api/devices` lists
-devices, `DELETE /api/devices/:id` revokes one.
+devices (`access` is `full` or `read`), `DELETE /api/devices/:id` revokes one.
+
+### Web sessions (read-only)
+
+`POST /api/web-login` takes the same body as `/api/login` but returns
+`201 { "deviceId": 4 }` and sets the token as the cookie `lockstep_session`
+(`HttpOnly`, `SameSite=Strict`, `Path=/api`, and `Secure` if the proxy sends
+`X-Forwarded-Proto: https`).
+
+- The session is a device with `access: "read"`. It may only `GET` below
+  `/api/files` and `/api/events`, and `POST /api/logout`. Everything else →
+  `403 read_only`, also when the token is sent as a bearer token.
+- Tokens with `full` access are not accepted as a cookie (→ `401`).
+- It ends after 24 hours without a request.
 
 ## Endpoints
 
@@ -48,6 +63,8 @@ All JSON timestamps are server-side milliseconds since the epoch.
 | Method & path | Purpose |
 |---|---|
 | `GET /api/health` | `200 { "ok": true }` (no auth) |
+| `POST /api/login` | Log in a syncing client (full access) |
+| `POST /api/web-login` | Log in a browser (read-only) |
 | `GET /api/files` | List all files incl. deleted ones |
 | `GET /api/files/:name` | Download head content |
 | `PUT /api/files/:name` | Upload new version |
@@ -80,7 +97,8 @@ All JSON timestamps are server-side milliseconds since the epoch.
 `GET /api/files/:name` → `200`, body = content, headers `ETag: "<sha256>"`,
 `X-Content-SHA256: <sha256>`. Deleted or unknown → `404`.
 Clients **must** hash the body and compare with `X-Content-SHA256` before
-using it.
+using it. Exception: browsers offer no hashing over plain `http://`, so the web
+client warns and skips the check there.
 
 ### Upload
 

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Lockstep</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <img src="/logo.svg" alt="" width="44" height="44">
+      <div class="title">
+        <h1>Lockstep</h1>
+        <p id="status" role="status"></p>
+      </div>
+      <button id="logout" type="button" hidden>Log out</button>
+    </div>
+  </header>
+  <main>
+    <noscript><p class="notice">Lockstep needs JavaScript.</p></noscript>
+    <p id="insecure" class="notice" hidden>This connection is not encrypted, and the browser can’t verify downloads. Use the https:// address instead.</p>
+    <p id="message" class="notice error" role="alert" hidden></p>
+    <form id="login" method="post" hidden>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button type="submit" class="primary">Log in</button>
+    </form>
+    <section id="files" hidden>
+      <p id="empty" class="empty" hidden>No files yet.</p>
+      <ul id="current"></ul>
+      <div id="deleted-section" hidden>
+        <h2>Deleted files</h2>
+        <ul id="deleted"></ul>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

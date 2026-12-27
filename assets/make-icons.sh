@@ -11,5 +11,6 @@ for n in ok sync error paused offline; do
   for s in 22 32 48 64; do resvg -w $s -h $s "/tmp/lockstep-tray-$n.svg" "../linux-client/icons/tray-$n-$s.png"; done
 done
 cp logo.svg ../linux-client/icons/lockstep.svg
+cp logo.svg ../server/web/logo.svg
 resvg -w 128 -h 128 logo.svg ../linux-client/icons/lockstep-128.png
-echo "icons written to linux-client/icons"
+echo "icons written to linux-client/icons and server/web"

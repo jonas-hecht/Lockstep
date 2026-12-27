@@ -1,10 +1,11 @@
 # Lockstep
 
 Personal file sync for a handful of small, important files — above all a KeePass database.
-One server in the local network, a KDE tray client for Linux and an Android app.
+One server in the local network, a KDE tray client for Linux, an Android app and a read-only web client.
 
 ```
 server/          Node 26 + TypeScript (no runtime dependencies), Docker
+server/web/      Read-only web client, served by the server (plain HTML/CSS/JS, no build step)
 linux-client/    Rust: KDE tray icon (StatusNotifierItem) + Slint window
 android-client/  Kotlin + Jetpack Compose, exposes files to KeePassDX via the system file picker
 docs/protocol.md API, validation rules and the sync algorithm (the contract between all three)
@@ -16,6 +17,9 @@ assets/          Logo and icon generation
   <img src="docs/screenshots/linux-files.png" width="300" alt="Linux tray window">
   <img src="docs/screenshots/android-files.png" width="300" alt="Android app">
 </p>
+<p>
+  <img src="docs/screenshots/web-files.png" width="600" alt="Web client">
+</p>
 
 ## How files are protected
 
@@ -23,7 +27,7 @@ assets/          Logo and icon generation
 
 - **Versions:** every upload is a new immutable, content-addressed version. Retention: everything from
   30 days, then one per day for a year, then one per month. Deleted files stay restorable for 30 days.
-  Any version can be restored from either client.
+  Any version can be restored from the Linux or Android client.
 - **No blind overwrites:** uploads carry the hash they are based on (`If-Match`). If another device changed
   the file in the meantime the server answers `409`, and the client keeps both versions (conflict copy).
 - **End-to-end hashes:** client → server and server → client transfers are verified by SHA-256. The server
@@ -111,6 +115,21 @@ On Android 17 and newer the app asks for the *Nearby devices* permission on firs
 needs it before an app may connect to anything in the local network. If you deny it, the app can't
 reach the server; allow it later under *Settings → Apps → Lockstep → Permissions*.
 
+## Web client
+
+Open the server's address (e.g. `https://lockstep.home.lan`) in a browser and log in with the password.
+You can see all files, download them, and download any older version, including those of deleted files.
+The list updates live.
+
+- **Read-only:** the server rejects every change from a web session. Upload, delete and restore need the
+  Linux or Android client.
+- **Sessions** end when you log out or after 24 hours of inactivity.
+- **Use HTTPS:** browsers can only verify downloads by SHA-256 over HTTPS (or on `localhost`). Over plain
+  `http://` the page shows a warning and downloads are not verified.
+
+The reverse proxy must send `X-Forwarded-Proto` so that the session cookie is marked `Secure`. Caddy does
+this by default.
+
 ## Development
 
 ```sh
@@ -136,7 +155,9 @@ For the phone over USB: `adb reverse tcp:8080 tcp:8080` and use `http://localhos
 
 Lockstep is built for a trusted home network behind a TLS-terminating reverse proxy. There is a single
 password and no login rate limiting, so do not expose the server to the internet. Clients store only a
-revocable per-device token (KWallet / Android Keystore), never the password. File contents are not
+revocable per-device token (KWallet / Android Keystore), never the password. The web client gets a
+read-only session cookie that page scripts can't read, but it uses the same password: whoever knows it can
+also log in as a full client. File contents are not
 encrypted by Lockstep itself; KeePass databases are encrypted by KeePass.
 
 The `.kdbx` files in `test-vectors/` are dummy databases (password `testpass`).

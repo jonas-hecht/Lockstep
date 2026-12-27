@@ -21,7 +21,8 @@ export type VersionInfo = {
   deviceName: string;
 };
 
-export type Device = { id: number; name: string; createdAt: number; lastSeenAt: number };
+export type Access = 'full' | 'read';
+export type Device = { id: number; name: string; createdAt: number; lastSeenAt: number; access: Access };
 
 type Row = Record<string, unknown>;
 
@@ -52,6 +53,16 @@ function toVersion(r: Row): VersionInfo {
     deleted: Number(r.deleted) === 1,
     createdAt: Number(r.created_at),
     deviceName: r.device_name as string,
+  };
+}
+
+function toDevice(r: Row): Device {
+  return {
+    id: Number(r.id),
+    name: r.name as string,
+    createdAt: Number(r.created_at),
+    lastSeenAt: Number(r.last_seen_at),
+    access: r.access as Access,
   };
 }
 
@@ -90,6 +101,10 @@ export class Db {
       CREATE INDEX IF NOT EXISTS versions_file ON versions(file_name, id);
       CREATE INDEX IF NOT EXISTS versions_sha ON versions(sha256);
     `);
+    const columns = this.sql.prepare('PRAGMA table_info(devices)').all() as Row[];
+    if (!columns.some((c) => c.name === 'access')) {
+      this.sql.exec("ALTER TABLE devices ADD COLUMN access TEXT NOT NULL DEFAULT 'full'");
+    }
   }
 
   close(): void {
@@ -110,18 +125,18 @@ export class Db {
 
   // --- devices ---
 
-  addDevice(name: string, tokenHash: string, now: number): number {
+  addDevice(name: string, tokenHash: string, access: Access, now: number): number {
     const r = this.sql
-      .prepare('INSERT INTO devices (name, token_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?)')
-      .run(name, tokenHash, now, now);
+      .prepare('INSERT INTO devices (name, token_hash, access, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)')
+      .run(name, tokenHash, access, now, now);
     return Number(r.lastInsertRowid);
   }
 
   deviceByTokenHash(tokenHash: string): Device | null {
     const r = this.sql
-      .prepare('SELECT id, name, created_at, last_seen_at FROM devices WHERE token_hash = ? AND revoked_at IS NULL')
+      .prepare('SELECT id, name, created_at, last_seen_at, access FROM devices WHERE token_hash = ? AND revoked_at IS NULL')
       .get(tokenHash) as Row | undefined;
-    return r ? { id: Number(r.id), name: r.name as string, createdAt: Number(r.created_at), lastSeenAt: Number(r.last_seen_at) } : null;
+    return r ? toDevice(r) : null;
   }
 
   touchDevice(id: number, now: number): void {
@@ -129,13 +144,19 @@ export class Db {
   }
 
   listDevices(): Device[] {
-    return (this.sql.prepare('SELECT id, name, created_at, last_seen_at FROM devices WHERE revoked_at IS NULL ORDER BY id').all() as Row[]).map(
-      (r) => ({ id: Number(r.id), name: r.name as string, createdAt: Number(r.created_at), lastSeenAt: Number(r.last_seen_at) }),
-    );
+    return (
+      this.sql.prepare('SELECT id, name, created_at, last_seen_at, access FROM devices WHERE revoked_at IS NULL ORDER BY id').all() as Row[]
+    ).map(toDevice);
   }
 
   revokeDevice(id: number, now: number): boolean {
     return Number(this.sql.prepare('UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL').run(now, id).changes) > 0;
+  }
+
+  revokeIdleReadDevices(lastSeenBefore: number, now: number): void {
+    this.sql
+      .prepare("UPDATE devices SET revoked_at = ? WHERE access = 'read' AND last_seen_at < ? AND revoked_at IS NULL")
+      .run(now, lastSeenBefore);
   }
 
   // --- files ---

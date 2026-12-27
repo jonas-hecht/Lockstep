@@ -6,6 +6,7 @@ WORKDIR /app
 # No runtime dependencies: Node runs the TypeScript sources directly.
 COPY package.json ./
 COPY src ./src
+COPY web ./web
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]
